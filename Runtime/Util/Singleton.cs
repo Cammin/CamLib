@@ -7,12 +7,12 @@ namespace CamLib
     /// </summary>
     public abstract class Singleton<T> : MonoBehaviour where T : Component
     {
-        [SerializeField] private bool _doNotDestroyOnLoad;
+        [SerializeField] protected bool _doNotDestroyOnLoad;
         
         private static T _instance;
         
         /// <summary>
-        /// Indicates whether an instance exists without trying to create one
+        /// Indicates whether an instance exists without trying to find one
         /// </summary>
         public static bool HasInstance => _instance != null;
         
@@ -60,7 +60,7 @@ namespace CamLib
             {
                 transform.SetParent(null);
                 DontDestroyOnLoad(gameObject);
-                Debug.Log($"[Singleton] {typeof(T).Name} marked as DontDestroyOnLoad");
+                //Debug.Log($"[Singleton] {typeof(T).Name} marked as DontDestroyOnLoad");
             }
         }
         

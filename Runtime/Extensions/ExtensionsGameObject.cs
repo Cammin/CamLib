@@ -13,5 +13,10 @@ namespace CamLib
             child.transform.localPosition = Vector3.zero;
             return child;
         }
+
+        public static bool IsDoNotDestroyOnLoad(this GameObject gameObject)
+        {
+            return gameObject.scene.name == "DontDestroyOnLoad";
+        }
     }
 }
