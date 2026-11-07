@@ -2,32 +2,21 @@
 {
     internal static class DataPersistenceEditorPrefs
     {
-        private const string PrefKeyDisableDataPersistence = "DataPersistenceManagerEditor.PrefKeyDisableDataPersistence";
-        private const string PrefKeyInitializeDataIfNull = "DataPersistenceManagerEditor.PrefKeyInitializeDataIfNull";
+        private const string PrefKeyDisableIO = "DataPersistenceManagerEditor.PrefKeyDisableDataPersistence";
         private const string PrefKeyLoadBeforeFirstSceneLoad = "DataPersistenceManagerEditor.PrefKeyLoadBeforeFirstSceneLoad";
         private const string PrefKeyTestSelectedProfileId = "DataPersistenceManagerEditor.PrefKeyTestSelectedProfileId";
 
-        internal static bool DisableDataPersistence
+        internal static bool DisableIO
         {
 #if UNITY_EDITOR
-            get => UnityEditor.EditorPrefs.GetBool(PrefKeyDisableDataPersistence, false);
-            set => UnityEditor.EditorPrefs.SetBool(PrefKeyDisableDataPersistence, value);
-#else
-            get => false;
-#endif
-        }
-        
-        internal static bool InitializeDataIfNull
-        {
-#if UNITY_EDITOR
-            get => UnityEditor.EditorPrefs.GetBool(PrefKeyInitializeDataIfNull, false);
-            set => UnityEditor.EditorPrefs.SetBool(PrefKeyInitializeDataIfNull, value);
+            get => UnityEditor.EditorPrefs.GetBool(PrefKeyDisableIO, false);
+            set => UnityEditor.EditorPrefs.SetBool(PrefKeyDisableIO, value);
 #else
             get => false;
 #endif
         }
 
-        internal static bool LoadBeforeFirstSceneLoad
+        internal static bool LoadInstancesOnEnterPlayMode
         {
 #if UNITY_EDITOR
             get => UnityEditor.EditorPrefs.GetBool(PrefKeyLoadBeforeFirstSceneLoad, false);

@@ -23,9 +23,9 @@ namespace CamLib.Editor
             base.OnInspectorGUI();
             EditorGUILayout.Space();
 
-            if (Application.isEditor)
+            if (Application.isEditor && Application.isPlaying)
             {
-                foreach (var obj in manager.DataPersistenceGameObjects)
+                foreach (var obj in manager.InstanceHandler.DataPersistenceGameObjects)
                 {
                     GUIContent content = new GUIContent(obj.name);
                     EditorGUILayout.ObjectField(content, obj, typeof(GameObject), true);

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.IO;
-using System.Linq;
 using System.Text.Json;
 using UnityEngine;
 
@@ -20,6 +18,8 @@ namespace CamLib
         
         private const string encryptionCodeWord = "word";
         private const string backupExtension = ".backup";
+        
+        private bool DisableIO => DataPersistenceEditorPrefs.DisableIO && Application.isPlaying;
 
         private readonly JsonSerializerOptions _options = new JsonSerializerOptions
         {
@@ -34,8 +34,14 @@ namespace CamLib
             this.encrypt = encrypt;
         }
 
-        public T Load(string profileId, bool allowRestoreFromBackup = true, bool log = true) 
+        public T ReadFromDisk(string profileId, bool allowRestoreFromBackup = true, bool log = true) 
         {
+            if (DisableIO)
+            {
+                Debug.Log($"Tried loading save \"{profileId}\" but IO is disabled for editor");
+                return null;
+            }
+            
             if (profileId == null) 
             {
                 return null;
@@ -77,7 +83,7 @@ namespace CamLib
                     if (rollbackSuccess)
                     {
                         //Try to load this profile again. But don't allow restoring from backup again, to prevent infinite recursion
-                        loadedData = Load(profileId, false);
+                        loadedData = ReadFromDisk(profileId, false);
                     }
                 }
                 else 
@@ -86,12 +92,18 @@ namespace CamLib
                 }
             }
 
-            if (log) Debug.Log($"Loaded save data for {profileId}");
+            if (log) Debug.Log($"Loaded save data \"{profileId}\"");
             return loadedData;
         }
         
-        public void Save(T data, string profileId) 
+        public void WriteToDisk(string profileId, T data) 
         {
+            if (DisableIO)
+            {
+                Debug.Log($"Tried writing save \"{profileId}\" but IO is disabled for editor");
+                return;
+            }
+            
             // base case - if the profileId is null, return right away
             if (string.IsNullOrEmpty(profileId)) 
             {
@@ -123,7 +135,7 @@ namespace CamLib
                 Debug.Log($"Wrote save data \"{profileId}\"");
 
                 // verify it can load to backup
-                T verifiedGameData = Load(profileId);
+                T verifiedGameData = ReadFromDisk(profileId, true, false);
                 if (verifiedGameData != null) 
                 {
                     File.Copy(filePath, backupFilePath, true);
@@ -139,12 +151,15 @@ namespace CamLib
                 Debug.LogError("Error occured when trying to save data to file: " + filePath + "\n" + e);
             }
         }
-
-        /// <summary>
-        /// Deletes a profile's directory, destroying both the save data and the backup
-        /// </summary>
-        public void Delete(string profileId) 
+        
+        public void DeleteOnDisk(string profileId) 
         {
+            if (DisableIO)
+            {
+                Debug.Log($"Tried deleting save \"{profileId}\" but IO is disabled for editor");
+                return;
+            }
+            
             // base case - if the profileId is null, return right away
             if (profileId == null) 
             {
@@ -172,10 +187,7 @@ namespace CamLib
                                + profileId + " at path: " + profilePath + "\n" + e);
             }
         }
-
-        /// <summary>
-        /// Loads every single profile from inside the directory
-        /// </summary>
+        
         public Dictionary<string, T> LoadAllProfiles(bool log = true) 
         {
             Dictionary<string, T> profileDictionary = new Dictionary<string, T>();
@@ -197,7 +209,7 @@ namespace CamLib
                     continue;
                 }
 
-                T profileData = Load(profileId, log: false);
+                T profileData = ReadFromDisk(profileId, log: false);
                 
                 if (profileData != null) 
                 {
@@ -210,37 +222,6 @@ namespace CamLib
             }
 
             return profileDictionary;
-        }
-        
-        public string FindMostRecentlyUpdatedProfileId()
-        {
-            var profiles = LoadAllProfiles(false);
-            string mostRecentProfileId = null;
-            
-            foreach (KeyValuePair<string, T> pair in profiles) 
-            {
-                string profileId = pair.Key;
-                T gameData = pair.Value;
-
-                if (gameData == null) 
-                {
-                    continue;
-                }
-                
-                if (mostRecentProfileId == null) 
-                {
-                    mostRecentProfileId = profileId;
-                    continue;
-                }
-                
-                DateTime mostRecentDateTime = DateTime.FromBinary(profiles[mostRecentProfileId].LastUpdated);
-                DateTime newDateTime = DateTime.FromBinary(gameData.LastUpdated);
-                if (newDateTime > mostRecentDateTime) 
-                {
-                    mostRecentProfileId = profileId;
-                }
-            }
-            return mostRecentProfileId;
         }
 
         /// <summary>

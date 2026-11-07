@@ -26,11 +26,12 @@ namespace CamLib.Editor
 
         private GUIContent managerContent;
         
-        private GUIContent contentPrefDisableDataPersistence;
-        private GUIContent contentPrefInitializeDataIfNull;
-        private GUIContent contentPrefLoadBeforeFirstSceneLoad;
+        private GUIContent contentPrefDisableIO;
+        //private GUIContent contentPrefInitializeDataIfNull;
+        private GUIContent contentPrefLoadInstancesOnEnterPlayMode;
         private GUIContent contentPrefTestSelectedProfileId;
-        
+        private GUIContent grabButton = new GUIContent("Grab", "Get the current data in runtime memory and paste it here");
+        private GUIContent injectButton = new GUIContent("Inject", "Paste what's here into the game's runtime memory");
         
         
         
@@ -60,10 +61,9 @@ namespace CamLib.Editor
             
             managerContent = new GUIContent("Manager Object", "The object that manages the data");
 
-            contentPrefDisableDataPersistence = new GUIContent("Disable Data Persistence", EditorGUIUtility.IconContent("d_CacheServerDisabled").image, "Turns off saving/loading. Good if you just want to test the game unhindered by save data influence");
-            contentPrefInitializeDataIfNull = new GUIContent("Initialize Data If Null", EditorGUIUtility.IconContent("d_CreateAddNew").image, "If no save data can be found, create a save file");
-            contentPrefLoadBeforeFirstSceneLoad = new GUIContent("Load Before First Scene Load", EditorGUIUtility.IconContent("Loading").image, "Do this if you must. It's a bit of a hack to load data before the first scene loads");
+            contentPrefDisableIO = new GUIContent("Disable IO", EditorGUIUtility.IconContent("d_CacheServerDisabled").image, "Turns off saving/loading to disk. This won't disable data interactions in memory");
             contentPrefTestSelectedProfileId = new GUIContent("Test Selected Profile Id", EditorGUIUtility.IconContent("d_DebuggerEnabled").image, "Forceably start with a specific save file. Good for trying to reproduce a bug from a specific state");
+            contentPrefLoadInstancesOnEnterPlayMode = new GUIContent("Load Entering Playmode", EditorGUIUtility.IconContent("Loading").image, "Normally instance data is only loaded upon SceneManager.sceneLoaded.\n When enabled, allows the usual sceneLoaded behavior for entering playmode into the immediate scene");
         }
 
         public void OnGUI()
@@ -80,10 +80,9 @@ namespace CamLib.Editor
         
         private void DrawGui()
         {
-            DataPersistenceEditorPrefs.DisableDataPersistence = EditorGUILayout.Toggle(contentPrefDisableDataPersistence, DataPersistenceEditorPrefs.DisableDataPersistence);
-            DataPersistenceEditorPrefs.InitializeDataIfNull = EditorGUILayout.Toggle(contentPrefInitializeDataIfNull, DataPersistenceEditorPrefs.InitializeDataIfNull);
-            DataPersistenceEditorPrefs.LoadBeforeFirstSceneLoad = EditorGUILayout.Toggle(contentPrefLoadBeforeFirstSceneLoad, DataPersistenceEditorPrefs.LoadBeforeFirstSceneLoad);
+            DataPersistenceEditorPrefs.DisableIO = EditorGUILayout.Toggle(contentPrefDisableIO, DataPersistenceEditorPrefs.DisableIO);
             DataPersistenceEditorPrefs.TestSelectedProfileId = EditorGUILayout.TextField(contentPrefTestSelectedProfileId, DataPersistenceEditorPrefs.TestSelectedProfileId);
+            DataPersistenceEditorPrefs.LoadInstancesOnEnterPlayMode = EditorGUILayout.Toggle(contentPrefLoadInstancesOnEnterPlayMode, DataPersistenceEditorPrefs.LoadInstancesOnEnterPlayMode);
             
             EditorGUILayout.Space();
             
@@ -136,8 +135,8 @@ namespace CamLib.Editor
             
             if (GUILayout.Button("Save"))
             {
-                _managerInstance.InitializeDataHandler();
-                _managerInstance.SaveGame(_profileId, _gameData);
+                _managerInstance.InitializeHandlers();
+                _managerInstance.SaveToDisk(_profileId, _gameData);
                 DropFocus();
             }
 
@@ -145,15 +144,21 @@ namespace CamLib.Editor
             {
                 if (GUILayout.Button("Load"))
                 {
-                    _managerInstance.InitializeDataHandler();
-                    _gameData = _managerInstance.LoadGame(_profileId);
+                    _managerInstance.InitializeHandlers();
+                    _gameData = _managerInstance.LoadFromDisk(_profileId, true);
+
+                    if (_gameData == null)
+                    {
+                        Debug.LogError("No data was found. ConstructNewData and SaveToDisk before data can be loaded.");
+                    }
+                    
                     DropFocus();
                 }
                 
                 if (GUILayout.Button("Delete"))
                 {
-                    _managerInstance.InitializeDataHandler();
-                    _managerInstance.ClearProfileData(_profileId);
+                    _managerInstance.InitializeHandlers();
+                    _managerInstance.DeleteOnDisk(_profileId);
                     DropFocus();
                 }
                 
@@ -164,6 +169,24 @@ namespace CamLib.Editor
                 _gameData = (T)Activator.CreateInstance(typeof(T));
                 _gameData.OnConstruct();
                 DropFocus();
+            }
+            
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+            {
+                if (GUILayout.Button(grabButton))
+                {
+                    var instance = FindAnyObjectByType<DataPersistenceManager<T>>();
+                    instance.SaveInstances();
+                    _gameData = instance._activeData;
+                    DropFocus();
+                }
+                if (GUILayout.Button(injectButton))
+                {
+                    var instance = FindAnyObjectByType<DataPersistenceManager<T>>();
+                    instance._activeData = _gameData;
+                    instance.LoadInstances();
+                    DropFocus();
+                }
             }
             
             GUILayout.FlexibleSpace();

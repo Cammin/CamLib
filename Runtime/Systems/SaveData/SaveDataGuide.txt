@@ -1,0 +1,14 @@
+﻿Design Goals:
+
+Objects that want to engage with the save data system will use IDataPersistence. Any object could, whether it's a lowly pickup or a monolithic GameManager.
+
+It's important to me that we don't do much IO interaction. So there is effectively 4 different save/load interactions:
+
+FOR DISK READING/WRITING:
+LOAD FILE only once on startup at the dev's choice, like from a main menu.
+SAVE FILE only once on close. Also upon the dev's choice from an API call.
+
+
+FOR GAMEOBJECT INTERCEPTING: (this would only write to the active gamedata that is stored in memory)
+LOAD OBJS upon scene loaded.
+SAVE OBJS upon the dev's choice from an API call: When we are about to change scene. The dev MUST call this on their own or the data won't be remembered.

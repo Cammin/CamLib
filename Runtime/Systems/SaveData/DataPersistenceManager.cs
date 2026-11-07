@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using UnityEngine;
@@ -12,23 +11,21 @@ namespace CamLib
     /// Add this component to your scene to manage save data.
     /// Based on the save system from Trevor Mock https://github.com/shapedbyrainstudios/save-load-system
     /// </summary>
-    public abstract class DataPersistenceManager<T> : MonoBehaviour where T : GameData
+    public abstract class DataPersistenceManager<T> : Singleton<DataPersistenceManager<T>> where T : GameData
     {
         [SerializeField] private string _fileName = "save.data";
         [SerializeField] private bool _useEncryption;
-        [Tooltip("Leave as 0 to disable")]
-        [SerializeField] private float _autoSaveTimeSeconds = 0f;
+        [SerializeField] private bool _loadInstancesOnSceneLoad = true;
 
         /// <summary>
         /// Our active hot save data. it will eventually read/write with a specified profile
         /// </summary>
-        private T _activeData;
+        internal T _activeData;
         
         /// <summary>
-        /// The objects in the active scene that will interact with the save data 
+        /// Class built to handle the instances in the scene
         /// </summary>
-        internal List<IDataPersistence<T>> DataPersistenceObjects = new List<IDataPersistence<T>>();
-        internal List<GameObject> DataPersistenceGameObjects = new List<GameObject>();
+        internal DataPersistenceInstanceHandler<T> InstanceHandler;
         
         /// <summary>
         /// Object that saves/loads the data to/from a file
@@ -40,166 +37,205 @@ namespace CamLib
         /// </summary>
         private string _selectedProfileId = "";
         
-        private Coroutine _autoSaveCoroutine;
+
+        protected override void Awake() 
+        {
+            base.Awake();
+
+            if (!_doNotDestroyOnLoad)
+            {
+                Debug.LogWarning("DataPersistenceManager should be DoNotDestroyOnLoad");
+            }
+            
+            InitializeHandlers();
+            SetupEditorTest();
+        }
+
+        public void OnEnable() 
+        {
+            if (_loadInstancesOnSceneLoad) SceneManager.sceneLoaded += SceneLoaded;
+        }
+
+        public void OnDisable() 
+        {
+            if (_loadInstancesOnSceneLoad) SceneManager.sceneLoaded -= SceneLoaded;
+        }
+
         
-        public static DataPersistenceManager<T> Instance { get; private set; }
-
-        public int PersistentObjectCount => DataPersistenceObjects.Count;
-        public bool HasGameData => _activeData != null;
-
-        private void Awake() 
-        {
-            if (Instance != null) 
-            {
-                Debug.Log("Found more than one Data Persistence Manager in the scene. Destroying the newest one.");
-                Destroy(gameObject);
-                return;
-            }
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-
-            if (DataPersistenceEditorPrefs.DisableDataPersistence) 
-            {
-                return;
-            }
-
-            InitializeDataHandler();
-            InitializeSelectedProfileId();
-        }
-
-        [PublicAPI]
-        public void InitializeDataHandler()
-        {
-            _dataHandler = new FileDataHandler<T>(Application.persistentDataPath, _fileName, _useEncryption);
-        }
-
-        private void OnEnable() 
-        {
-            SceneManager.sceneLoaded += OnSceneLoaded;
-        }
-
-        private void OnDisable() 
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-        }
-
         private void Start()
         {
-            if (DataPersistenceEditorPrefs.LoadBeforeFirstSceneLoad)
+            TryAutoLoadFirstScene();
+        }
+        
+        private void OnApplicationQuit()
+        {
+            SaveInstances();
+            SaveToDisk();
+        }
+        
+        internal void InitializeHandlers()
+        {
+            _dataHandler = new FileDataHandler<T>(Application.persistentDataPath, _fileName, _useEncryption);
+            InstanceHandler = new DataPersistenceInstanceHandler<T>();
+        }
+        
+        /// <summary>
+        /// This is a demonstration of how to use the data persistence system in a game:
+        /// Set a profile and then LoadFromDisk. If none is loaded, then ConstructNewData.
+        /// </summary>
+        private void SetupEditorTest()
+        {
+            //test a specific profile id. this skips needing to set it from a main menu etc
+            string testProfile = DataPersistenceEditorPrefs.TestSelectedProfileId;
+            if (string.IsNullOrEmpty(testProfile))
             {
-                InitializeSaveSystem();
+                return;
+            }
+
+            Debug.Log($"[TEST SaveData] \"{testProfile}\"");
+            
+            SetProfile(testProfile);
+            LoadFromDisk();
+                
+            if (_activeData == null) 
+            {
+                Debug.Log($"[TEST SaveData] loading didn't exist; ConstructNewData");
+                ConstructNewData();
             }
         }
 
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => InitializeSaveSystem();
-        protected virtual void InitializeSaveSystem()
+        private void TryAutoLoadFirstScene()
         {
-            DataPersistenceObjects = FindAllPersistenceObjectsInScene();
-            LoadGame();
-            TryAutoSave();
+            //AutoLoadFirstScene is only necessary if you are entering play mode straight into the level
+            if (DataPersistenceEditorPrefs.LoadInstancesOnEnterPlayMode)
+            {
+                Debug.Log($"[TEST SaveData] AutoLoadFirstScene");
+                SceneLoaded(default, default);
+            }
         }
         
+        [PublicAPI]
         public void SetProfile(string newProfileId) 
         {
             _selectedProfileId = newProfileId;
-            LoadGame();
         }
         
-        public void ClearProfileData(string profileId) 
-        {
-            _dataHandler.Delete(profileId);
-
-            //reload anything possible after having deleted data
-            if (Application.isPlaying)
-            {
-                InitializeSelectedProfileId();
-                LoadGame();
-            }
-        }
-
-        private void InitializeSelectedProfileId() 
-        {
-            string testProfile = DataPersistenceEditorPrefs.TestSelectedProfileId;
-            if (!string.IsNullOrEmpty(testProfile))
-            {
-                _selectedProfileId = testProfile;
-                Debug.Log($"Loading TEST profile \"{testProfile}\"");
-            }
-            else
-            {
-                _selectedProfileId = _dataHandler.FindMostRecentlyUpdatedProfileId();
-                Debug.Log($"Loading most recent profile \"{_selectedProfileId}\"");
-            }
-        }
-
+        /// <summary>
+        /// Deletes a profile's directory, destroying both the save data and the backup
+        /// </summary>
         [PublicAPI]
-        public void NewGame()
+        public void DeleteOnDisk(string profileId) 
+        {
+            _dataHandler.DeleteOnDisk(profileId);
+            _activeData = null;
+            _selectedProfileId = null;
+        }
+
+        /// <summary>
+        /// Important to use in the game 
+        /// </summary>
+        [PublicAPI]
+        public void ConstructNewData()
         {
             _activeData = (T)Activator.CreateInstance(typeof(T));
             _activeData.OnConstruct();
         }
-
+        
+        private void SceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            InstanceHandler.CacheAllSceneInstances();
+            LoadInstances();
+        }
+        
         /// <summary>
-        /// Load the game, which will use that profile.
-        /// If no profile exists, will create a new one on it's own.
+        /// Not needed unless we want to explicitly reload instance data. Already handled upon scene loaded.
         /// </summary>
         [PublicAPI]
-        public T LoadGame(string profileId = null)
+        public void LoadInstances()
+        {
+            OnBeforePersistentObjectsLoadData(_activeData);
+            InstanceHandler.LoadInstancesData(_activeData);
+        }
+        
+        /// <summary>
+        /// Important!
+        /// Call this before you load a new scene so that persistence objects properly write their state before they are destroyed!
+        /// This writes to the current profile data.
+        /// </summary>
+        [PublicAPI]
+        public void SaveInstances()
+        {
+            InstanceHandler.SaveInstancesData(_activeData);
+        }
+        
+        /// <summary>
+        /// Use if something new is spawned in runtime and we want to save it. Useful for sandbox mechanics.
+        /// </summary>
+        [PublicAPI]
+        public void AddNewInstance(MonoBehaviour obj)
+        {
+            InstanceHandler.AddNewInstance(obj);
+        }
+        
+        /// <summary>
+        /// Loads a profile. Can return null if there's no file found.
+        /// </summary>
+        [PublicAPI]
+        public T LoadFromDisk(string profileId = null, bool fromEditorWindow = false)
         {
             profileId ??= _selectedProfileId;
 
-            if (Application.isPlaying && DataPersistenceEditorPrefs.DisableDataPersistence)
-            {
-                Debug.Log($"Tried loading save \"{profileId}\" but was disabled for editor");
-                return null;
-            }
-
-            // load any saved data from a file using the data handler
-            _activeData = _dataHandler.Load(profileId);
-
-            #if UNITY_EDITOR
-            // start a new game if the data is null and we're configured to initialize data for debugging purposes
-            if (_activeData == null && DataPersistenceEditorPrefs.InitializeDataIfNull) 
-            {
-                Debug.Log($"Save data: Initialized debug save file for \"{profileId}\"");
-                NewGame();
-            }
-            #endif
-
-            // if no data can be loaded, don't continue
-            if (_activeData == null) 
-            {
-                Debug.LogWarning("No data was found. A New Game needs to be started before data can be loaded.");
-                return null;
-            }
+            _activeData = _dataHandler.ReadFromDisk(profileId);
+            
+            if (_activeData == null) return null;
 
             TryMigrateVersion();
-            
-            if (Application.isPlaying)
-            {
-                OnBeforePersistentObjectsLoadData(_activeData);
-                
-                // push the loaded data to all other scripts that need it
-                foreach (IDataPersistence<T> dataPersistenceObj in DataPersistenceObjects)
-                {
-                    dataPersistenceObj?.LoadData(_activeData);
-                }
-            }
-
             return _activeData;
         }
 
         /// <summary>
-        /// When the save data is loaded, but before the data is applied for all persistence objects. Use if you want to authorize something beforehand like level information
+        /// This writes to disk. Saving is automatic upon closing the game, but also this is usable if you'd like to save to disk in the middle of runtime in case the game crashes, etc.
         /// </summary>
-        protected virtual void OnBeforePersistentObjectsLoadData(T data)
+        [PublicAPI]
+        public void SaveToDisk(string profileId = null, T editorWindowData = null)
         {
+            bool fromEditorWindow = editorWindowData != null;
+            profileId ??= _selectedProfileId;
+            
+            if (fromEditorWindow)
+            {
+                _activeData = editorWindowData;
+            }
+
+            if (_activeData == null) 
+            {
+                Debug.LogError($"Tried to save NULL data to \"{profileId}\", cancelled.");
+                return;
+            }
+            
+            //only force a version naturally if it's not artificially overridden by the editor
+            if (editorWindowData == null)
+            {
+                _activeData.BuildVersion = Application.version;
+            }
+            _activeData.LastUpdated = DateTime.Now.ToBinary();
+            
+            _dataHandler.WriteToDisk(profileId, _activeData);
         }
 
         /// <summary>
-        /// If there are save-related bugs like broken unique ids, this can be used to repair it. It wil also make the save data changed to the new one
+        /// Loads every single profile from inside the root directory
         /// </summary>
-        protected virtual void TryMigrateVersion()
+        [PublicAPI]
+        public Dictionary<string, T> LoadAllProfiles() 
+        {
+            return _dataHandler.LoadAllProfiles();
+        }
+        
+        /// <summary>
+        /// If there are save-related bugs like broken unique ids, this can be used to repair it. It will also update the version
+        /// </summary>
+        private void TryMigrateVersion()
         {
             string lastVersionString = _activeData.BuildVersion;
             string currentVersionString = Application.version;
@@ -221,105 +257,46 @@ namespace CamLib
                 Debug.LogError($"Failed migration attempt: from \"{lastVersionString}\" to \"{currentVersionString}\":\n{e}");
             }
         }
-
+        
         /// <summary>
-        /// This both writes to the profile state, and also writes to disk.
-        /// Call this before you load a new scene so that persistence objects properly write their state before they are destroyed!
+        /// When the save data is loaded, but before the data is applied for all persistence objects. Use if you want to authorize something beforehand straight from this manager
         /// </summary>
-        [PublicAPI]
-        public void SaveGame(string profileId = null, T overrideData = null)
+        protected virtual void OnBeforePersistentObjectsLoadData(T data)
         {
-            profileId ??= _selectedProfileId;
-            if (overrideData != null)
-            {
-                _activeData = overrideData;
-            }
+        }
+        
+        /// <summary>
+        /// Gives null if no profiles. Useful for finding the most recent profile for a "continue" button on the main menu.
+        /// </summary>
+        public string GetMostRecentProfileId()
+        {
+            var profiles = _dataHandler.LoadAllProfiles(false);
+            string mostRecentProfileId = null;
             
-            // return right away if data persistence is disabled
-            if (Application.isPlaying && DataPersistenceEditorPrefs.DisableDataPersistence) 
+            foreach (KeyValuePair<string, T> pair in profiles) 
             {
-                Debug.Log($"Tried saving save \"{profileId}\" but was disabled for editor");
-                return;
-            }
+                string profileId = pair.Key;
+                T gameData = pair.Value;
 
-            if (_activeData == null) 
-            {
-                Debug.LogWarning($"Tried to save NULL data to \"{profileId}\", cancelled.");
-                return;
-            }
-
-            if (Application.isPlaying)
-            {
-                // pass the data to other scripts so they can update it
-                foreach (IDataPersistence<T> dataPersistenceObj in DataPersistenceObjects) 
+                if (gameData == null) 
                 {
-                    dataPersistenceObj?.SaveData(_activeData);
+                    continue;
+                }
+                
+                if (mostRecentProfileId == null) 
+                {
+                    mostRecentProfileId = profileId;
+                    continue;
+                }
+                
+                DateTime mostRecentDateTime = DateTime.FromBinary(profiles[mostRecentProfileId].LastUpdated);
+                DateTime newDateTime = DateTime.FromBinary(gameData.LastUpdated);
+                if (newDateTime > mostRecentDateTime) 
+                {
+                    mostRecentProfileId = profileId;
                 }
             }
-            
-            _activeData.LastUpdated = System.DateTime.Now.ToBinary();
-
-            //only force a version naturally if it's not artificially overridden 
-            if (overrideData == null)
-            {
-                _activeData.BuildVersion = Application.version;
-            }
-            
-            _dataHandler.Save(_activeData, profileId);
-        }
-
-        private void OnApplicationQuit() 
-        {
-            SaveGame();
-        }
-
-        private List<IDataPersistence<T>> FindAllPersistenceObjectsInScene() 
-        {
-            var monos = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include);
-            var dataPersistenceObjects = new List<IDataPersistence<T>>();
-    
-            foreach (var mono in monos)
-            {
-                if (mono is IDataPersistence<T> dataPersistenceObj)
-                {
-                    DataPersistenceGameObjects.Add(mono.gameObject);
-                    dataPersistenceObjects.Add(dataPersistenceObj);
-                }
-            }
-
-            return dataPersistenceObjects;
-        }
-
-        [PublicAPI]
-        public Dictionary<string, T> LoadAllProfiles() 
-        {
-            return _dataHandler.LoadAllProfiles();
-        }
-
-        private void TryAutoSave()
-        {
-            if (_autoSaveTimeSeconds <= 0)
-            {
-                return;
-            }
-            
-            // start up the auto saving coroutine
-            if (_autoSaveCoroutine != null)
-            {
-                StopCoroutine(_autoSaveCoroutine);
-            }
-
-            _autoSaveCoroutine = StartCoroutine(AutoSave());
-            
-            IEnumerator AutoSave() 
-            {
-                while (true) 
-                {
-                    yield return new WaitForSeconds(_autoSaveTimeSeconds);
-                    SaveGame();
-                    Debug.Log($"Auto Saved Game \"{_selectedProfileId}\"");
-                }
-            }
+            return mostRecentProfileId;
         }
     }
 }
