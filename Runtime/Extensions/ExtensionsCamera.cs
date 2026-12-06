@@ -6,21 +6,28 @@ namespace CamLib
     [PublicAPI]
     public static class CameraExtensions
     {
-        public static Vector2 OrthographicSize(this Camera cam)
+        public static Vector2 GetOrthographicSize(this Camera cam)
         {
             float height = 2f * cam.orthographicSize;
             float width = height * cam.aspect;
             return new Vector2(width, height);
         }
         
-        public static Rect OrthographicRect(this Camera cam)
+        public static Rect GetOrthographicRect(this Camera cam)
         {
-            Vector2 size = OrthographicSize(cam);
-            float halfWidth = size.x * 0.5f;
-            float halfHeight = size.y * 0.5f;
-            Vector2 pos = cam.transform.position;
-            Vector2 bottomLeft = new Vector2(pos.x - halfWidth, pos.y - halfHeight);
-            return new Rect(bottomLeft, size);
+            float height = 2f * cam.orthographicSize;
+            float width = height * cam.aspect;
+            return new Rect(0, 0, width, height)
+            {
+                center = cam.transform.position
+            };
+        }
+        
+        public static Bounds GetOrthographicBounds(this Camera cam)
+        {
+            float height = 2f * cam.orthographicSize;
+            float width = height * cam.aspect;
+            return new Bounds(cam.transform.position, new Vector3(width, height, 0));
         }
         
         /// <summary>

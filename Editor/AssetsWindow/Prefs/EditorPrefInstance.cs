@@ -9,7 +9,9 @@ namespace CamLib.Editor
         protected T Value;
         protected GUIContent Content;
         
-        public EditorPrefInstance(string prefKey, string displayName, string icon)
+        private static readonly EditorGUIUtility.IconSizeScope IconSizeScope = new(Vector2.one * 16);
+
+        protected EditorPrefInstance(string prefKey, string displayName, string icon)
         {
             Key = prefKey;
 
@@ -32,14 +34,15 @@ namespace CamLib.Editor
             {
                 return;
             }
-            
-            using EditorGUIUtility.IconSizeScope iconSizeScope = new(Vector2.one * 16);
 
-            T value = DrawGUIObject();
-            if (!Value.Equals(value))
+            using (IconSizeScope)
             {
-                Value = value;
-                SetValue(value);
+                T value = DrawGUIObject();
+                if (!Value.Equals(value))
+                {
+                    Value = value;
+                    SetValue(value);
+                }
             }
         }
 

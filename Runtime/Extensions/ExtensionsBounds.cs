@@ -17,5 +17,15 @@ namespace CamLib
                 Random.Range(bounds.min.z, bounds.max.z)
             );
         }
+        
+        public static Rect ToRect(this Bounds bounds)
+        {
+            return new Rect(bounds.center, bounds.size);
+        }
+        
+        public static bool Intersects2D(this Bounds a, Bounds b)
+        {
+            return a.min.x <= b.max.x && a.max.x >= b.min.x && a.min.y <= b.max.y && a.max.y >= b.min.y;
+        }
     }
 }
