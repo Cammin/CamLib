@@ -51,12 +51,12 @@ namespace CamLib
             SetupEditorTest();
         }
 
-        public void OnEnable() 
+        public virtual void OnEnable() 
         {
             if (_loadInstancesOnSceneLoad) SceneManager.sceneLoaded += SceneLoaded;
         }
 
-        public void OnDisable() 
+        public virtual void OnDisable() 
         {
             if (_loadInstancesOnSceneLoad) SceneManager.sceneLoaded -= SceneLoaded;
         }
