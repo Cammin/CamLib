@@ -38,7 +38,7 @@ namespace CamLib
         {
             if (DisableIO)
             {
-                Debug.Log($"Tried loading save \"{profileId}\" but IO is disabled for editor");
+                Debug.Log($"💾 Tried loading save \"{profileId}\" but IO is disabled for editor");
                 return null;
             }
             
@@ -52,7 +52,7 @@ namespace CamLib
             
             if (!File.Exists(fullPath))
             {
-                Debug.LogWarning($"Tried loading but file does not exist at {fullPath}");
+                Debug.LogWarning($"💾 Tried loading but file does not exist at {fullPath}");
                 return null;
             }
             
@@ -78,7 +78,7 @@ namespace CamLib
             {
                 if (allowRestoreFromBackup) 
                 {
-                    Debug.LogWarning("Failed to load data file. Attempting to roll back.\n" + e);
+                    Debug.LogWarning("💾 Failed to load data file. Attempting to roll back.\n" + e);
                     bool rollbackSuccess = AttemptRollback(fullPath);
                     if (rollbackSuccess)
                     {
@@ -88,11 +88,11 @@ namespace CamLib
                 }
                 else 
                 {
-                    Debug.LogError($"Error occured when trying to load file at path: {fullPath} and backup did not work.\n{e}");
+                    Debug.LogError($"💾 Error occured when trying to load file at path: {fullPath} and backup did not work.\n{e}");
                 }
             }
 
-            if (log) Debug.Log($"Loaded save data \"{profileId}\"");
+            if (log) Debug.Log($"💾 Load \"{profileId}\"");
             return loadedData;
         }
         
@@ -100,14 +100,14 @@ namespace CamLib
         {
             if (DisableIO)
             {
-                Debug.Log($"Tried writing save \"{profileId}\" but IO is disabled for editor");
+                Debug.Log($"💾 Tried writing save \"{profileId}\" but IO is disabled for editor");
                 return;
             }
             
             // base case - if the profileId is null, return right away
             if (string.IsNullOrEmpty(profileId)) 
             {
-                Debug.LogWarning("Tried saving but the profileId was null or empty.");
+                Debug.LogWarning("💾 Tried saving but the profileId was null or empty.");
                 return;
             }
 
@@ -132,7 +132,7 @@ namespace CamLib
                         writer.Write(dataToWrite);
                     }
                 }
-                Debug.Log($"Wrote save data \"{profileId}\"");
+                Debug.Log($"💾 Wrote \"{profileId}\"");
 
                 // verify it can load to backup
                 T verifiedGameData = ReadFromDisk(profileId, true, false);
@@ -148,7 +148,7 @@ namespace CamLib
             }
             catch (Exception e) 
             {
-                Debug.LogError("Error occured when trying to save data to file: " + filePath + "\n" + e);
+                Debug.LogError("💾 Error occured when trying to save data to file: " + filePath + "\n" + e);
             }
         }
         
@@ -156,7 +156,7 @@ namespace CamLib
         {
             if (DisableIO)
             {
-                Debug.Log($"Tried deleting save \"{profileId}\" but IO is disabled for editor");
+                Debug.Log($"💾 Tried deleting save \"{profileId}\" but IO is disabled for editor");
                 return;
             }
             
@@ -178,12 +178,12 @@ namespace CamLib
                 }
                 else 
                 {
-                    Debug.LogWarning("Tried to delete profile data, but data was not found at path: " + profilePath);
+                    Debug.LogWarning("💾 Tried to delete profile data, but data was not found at path: " + profilePath);
                 }
             }
             catch (Exception e) 
             {
-                Debug.LogError("Failed to delete profile data for profileId: " 
+                Debug.LogError("💾 Failed to delete profile data for profileId: " 
                                + profileId + " at path: " + profilePath + "\n" + e);
             }
         }
@@ -204,7 +204,7 @@ namespace CamLib
                 string profilePath = Path.Combine(rootDir, profileId, fileName);
                 if (!File.Exists(profilePath))
                 {
-                    Debug.LogWarning("Skipping directory when loading all profiles because it does not contain data: "
+                    Debug.LogWarning("💾 Skipping directory when loading all profiles because it does not contain data: "
                                      + profileId);
                     continue;
                 }
@@ -217,7 +217,7 @@ namespace CamLib
                 }
                 else 
                 {
-                    Debug.LogError("Tried to load profile but something went wrong. ProfileId: " + profileId);
+                    Debug.LogError("💾 Tried to load profile but something went wrong. ProfileId: " + profileId);
                 }
             }
 
@@ -251,16 +251,16 @@ namespace CamLib
                 {
                     File.Copy(backupFilePath, fullPath, true);
                     success = true;
-                    Debug.LogWarning($"Had to rollback to backup file at {backupFilePath}");
+                    Debug.LogWarning($"💾 Had to rollback to backup file at {backupFilePath}");
                 }
                 else 
                 {
-                    throw new Exception($"Tried to roll back, but no backup file exists at {backupFilePath}");
+                    throw new Exception($"💾 Tried to roll back, but no backup file exists at {backupFilePath}");
                 }
             }
             catch (Exception e) 
             {
-                Debug.LogError($"Error occured when trying to roll back to backup file at {backupFilePath}\n{e}");
+                Debug.LogError($"💾 Error occured when trying to roll back to backup file at {backupFilePath}\n{e}");
             }
 
             return success;

@@ -49,7 +49,7 @@ namespace CamLib
 
             if (!_doNotDestroyOnLoad)
             {
-                Debug.LogWarning("DataPersistenceManager should be DoNotDestroyOnLoad");
+                Debug.LogWarning("💾 DataPersistenceManager should be DoNotDestroyOnLoad", gameObject);
             }
             
             InitializeHandlers();
@@ -98,14 +98,14 @@ namespace CamLib
                 return;
             }
 
-            Debug.Log($"[TEST SaveData] \"{testProfile}\"");
+            Debug.Log($"💾 TEST \"{testProfile}\"", gameObject);
             
             SetProfile(testProfile);
             LoadFromDisk();
                 
             if (_activeData == null) 
             {
-                Debug.Log($"[TEST SaveData] loading didn't exist; ConstructNewData");
+                Debug.Log($"💾 TEST loading didn't exist; ConstructNewData", gameObject);
                 ConstructNewData();
             }
         }
@@ -115,7 +115,7 @@ namespace CamLib
             //AutoLoadFirstScene is only necessary if you are entering play mode straight into the level
             if (DataPersistenceEditorPrefs.LoadInstancesOnEnterPlayMode)
             {
-                Debug.Log($"[TEST SaveData] AutoLoadFirstScene");
+                Debug.Log($"💾 TEST AutoLoadFirstScene", gameObject);
                 SceneLoaded(default, default);
             }
         }
@@ -216,7 +216,7 @@ namespace CamLib
 
             if (_activeData == null) 
             {
-                Debug.LogError($"Tried to save NULL data to \"{profileId}\", cancelled.");
+                Debug.LogError($"💾 Tried to save NULL data to \"{profileId}\", cancelled.", gameObject);
                 return;
             }
             
@@ -254,14 +254,14 @@ namespace CamLib
 
                 if (lastVersion != currentVersion)
                 {
-                    Debug.LogWarning($"Migrate Save data! from {lastVersion} to {currentVersion}");
+                    Debug.LogWarning($"💾 Migrate Save data! from {lastVersion} to {currentVersion}", gameObject);
                     _activeData.MigrateVersion(lastVersion, currentVersion);
                     _activeData.BuildVersion = Application.version;
                 }
             }
             catch (Exception e)
             {
-                Debug.LogError($"Failed migration attempt: from \"{lastVersionString}\" to \"{currentVersionString}\":\n{e}");
+                Debug.LogError($"💾 Failed migration attempt: from \"{lastVersionString}\" to \"{currentVersionString}\":\n{e}", gameObject);
             }
         }
         
