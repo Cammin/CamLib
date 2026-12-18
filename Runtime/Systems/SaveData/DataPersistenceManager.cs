@@ -16,6 +16,7 @@ namespace CamLib
         [SerializeField] private string _fileName = "save.data";
         [SerializeField] private bool _useEncryption;
         [SerializeField] private bool _loadInstancesOnSceneLoad = true;
+        [SerializeField] private bool _saveOnQuit = true;
 
         /// <summary>
         /// Our active hot save data. it will eventually read/write with a specified profile
@@ -37,6 +38,10 @@ namespace CamLib
         /// </summary>
         private string _selectedProfileId = "";
         
+        /// <summary>
+        /// Current active data
+        /// </summary>
+        protected T Data => _activeData;
 
         protected override void Awake() 
         {
@@ -69,6 +74,7 @@ namespace CamLib
         
         private void OnApplicationQuit()
         {
+            if (!_saveOnQuit) return;
             SaveInstances();
             SaveToDisk();
         }
@@ -153,7 +159,7 @@ namespace CamLib
         [PublicAPI]
         public void LoadInstances()
         {
-            OnBeforePersistentObjectsLoadData(_activeData);
+            OnBeforePersistentObjectsLoadData();
             InstanceHandler.LoadInstancesData(_activeData);
         }
         
@@ -165,6 +171,7 @@ namespace CamLib
         [PublicAPI]
         public void SaveInstances()
         {
+            OnBeforePersistentObjectsSaveData();
             InstanceHandler.SaveInstancesData(_activeData);
         }
         
@@ -174,7 +181,7 @@ namespace CamLib
         [PublicAPI]
         public void AddNewInstance(MonoBehaviour obj)
         {
-            InstanceHandler.AddNewInstance(obj);
+            InstanceHandler.AddNewInstance(_activeData, obj);
         }
         
         /// <summary>
@@ -261,7 +268,14 @@ namespace CamLib
         /// <summary>
         /// When the save data is loaded, but before the data is applied for all persistence objects. Use if you want to authorize something beforehand straight from this manager
         /// </summary>
-        protected virtual void OnBeforePersistentObjectsLoadData(T data)
+        protected virtual void OnBeforePersistentObjectsLoadData()
+        {
+        }
+        
+        /// <summary>
+        /// Before any SaveInstances. Use if you want to authorize something beforehand straight from this manager
+        /// </summary>
+        protected virtual void OnBeforePersistentObjectsSaveData()
         {
         }
         

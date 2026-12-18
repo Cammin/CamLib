@@ -15,10 +15,7 @@ namespace CamLib.Editor
         private static readonly GUILayoutOption Width20 = GUILayout.Width(20);
         private static readonly GUILayoutOption Width30 = GUILayout.Width(30);
 
-        private static readonly GUIStyle ButtonStyle = new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleLeft
-        };
+        private static GUIStyle _buttonStyle;
                 
         public SceneCategoryEntry(string path)
         {
@@ -29,6 +26,11 @@ namespace CamLib.Editor
 
         public void Draw()
         {
+            _buttonStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft
+            };
+            
             if (BuildIndex != -1)
             {
                 GUILayout.Label(BuildIndex.ToString(), Width20);
@@ -43,7 +45,7 @@ namespace CamLib.Editor
                 GoToScene(Path);
             }
             
-            if (GUILayout.Button(Name, ButtonStyle))
+            if (GUILayout.Button(Name, _buttonStyle))
             {
                 EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<Object>(Path));
             }

@@ -10,6 +10,8 @@ namespace CamLib.Editor
         where T : GameData 
         where TWindow : DataPersistenceWindow<T>
     {
+        private GUIContent nullContent = new GUIContent("null");
+        
         public override void OnInspectorGUI()
         {
             DataPersistenceManager<T> manager = target as DataPersistenceManager<T>;
@@ -23,15 +25,19 @@ namespace CamLib.Editor
             base.OnInspectorGUI();
             EditorGUILayout.Space();
 
-            if (Application.isEditor && Application.isPlaying)
-            {
-                foreach (var obj in manager.InstanceHandler.DataPersistenceGameObjects)
-                {
-                    GUIContent content = new GUIContent(obj.name);
-                    EditorGUILayout.ObjectField(content, obj, typeof(GameObject), true);
-                }
-            }
+            if (!Application.isPlaying) return;
             
+            foreach (var persistenceObj in manager.InstanceHandler.DataPersistenceObjects)
+            {
+                if (persistenceObj is not Component component || component == null)
+                {
+                    EditorGUILayout.ObjectField(nullContent, null, typeof(GameObject), true);
+                    continue;
+                }
+                    
+                EditorGUILayout.ObjectField(component.gameObject, typeof(GameObject), true);
+            }
+
         }
     }
 }

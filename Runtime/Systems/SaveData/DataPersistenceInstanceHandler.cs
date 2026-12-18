@@ -8,8 +8,7 @@ namespace CamLib
         /// <summary>
         /// The objects in the active scene that will interact with the save data 
         /// </summary>
-        internal List<IDataPersistence<T>> DataPersistenceObjects = new List<IDataPersistence<T>>();
-        internal List<GameObject> DataPersistenceGameObjects = new List<GameObject>();
+        internal readonly List<IDataPersistence<T>> DataPersistenceObjects = new List<IDataPersistence<T>>();
 
         public void CacheAllSceneInstances() 
         {
@@ -26,7 +25,6 @@ namespace CamLib
             {
                 if (mono is IDataPersistence<T> dataPersistenceObj)
                 {
-                    DataPersistenceGameObjects.Add(mono.gameObject);
                     DataPersistenceObjects.Add(dataPersistenceObj);
                 }
             }
@@ -43,7 +41,10 @@ namespace CamLib
             // pass the data to other scripts so they can update it
             foreach (IDataPersistence<T> dataPersistenceObj in DataPersistenceObjects) 
             {
-                dataPersistenceObj?.SaveData(activeData);
+                if (dataPersistenceObj is Object obj && obj != null)
+                {
+                    dataPersistenceObj.SaveData(activeData);
+                }
             }
         }
         
@@ -58,11 +59,14 @@ namespace CamLib
             // push the loaded data to all other scripts that need it
             foreach (IDataPersistence<T> dataPersistenceObj in DataPersistenceObjects)
             {
-                dataPersistenceObj?.LoadData(activeData);
+                if (dataPersistenceObj is Object obj && obj != null)
+                {
+                    dataPersistenceObj.LoadData(activeData);
+                }
             }
         }
 
-        public void AddNewInstance(MonoBehaviour mono)
+        public void AddNewInstance(T activeData, MonoBehaviour mono)
         {
             if (!Application.isPlaying)
             {
@@ -76,8 +80,13 @@ namespace CamLib
                 return;
             }
             
-            DataPersistenceGameObjects.Add(mono.gameObject);
+            if (DataPersistenceObjects.Contains(dataPersistenceObj))
+            {
+                return;
+            }
+      
             DataPersistenceObjects.Add(dataPersistenceObj);
+            dataPersistenceObj.LoadData(activeData);
         }
     }
 }
