@@ -1,4 +1,5 @@
-﻿using UnityEditor;
+﻿using System;
+using UnityEditor;
 using UnityEngine;
 
 namespace CamLib.Editor
@@ -11,11 +12,24 @@ namespace CamLib.Editor
         where TWindow : DataPersistenceWindow<T>
     {
         private GUIContent nullContent = new GUIContent("null");
+
+        private SerializedObject _serializedObject;
+        public T _gameData;
+        private SerializedProperty _propSaveData;
+
+        private DataPersistenceManager<T> manager;
         
+        private bool _showPersistenceObjects;
+
+        private void OnEnable()
+        {
+            manager = target as DataPersistenceManager<T>;
+            _serializedObject = new SerializedObject(this);
+            _propSaveData = _serializedObject.FindProperty(nameof(_gameData));
+        }
+
         public override void OnInspectorGUI()
         {
-            DataPersistenceManager<T> manager = target as DataPersistenceManager<T>;
-            
             if (GUILayout.Button("Open Profile Editor"))
             {
                 DataPersistenceWindow<T>.GetWindow<TWindow>(manager, DataPersistenceEditorPrefs.TestSelectedProfileId);
@@ -26,17 +40,28 @@ namespace CamLib.Editor
             EditorGUILayout.Space();
 
             if (!Application.isPlaying) return;
-            
-            foreach (var persistenceObj in manager.InstanceHandler.DataPersistenceObjects)
+
+            _showPersistenceObjects = EditorGUILayout.BeginFoldoutHeaderGroup(
+                _showPersistenceObjects,
+                $"Persistence Objects ({manager.InstanceHandler.DataPersistenceObjects.Count})");
+
+            if (_showPersistenceObjects)
             {
-                if (persistenceObj is not Component component || component == null)
+                foreach (var persistenceObj in manager.InstanceHandler.DataPersistenceObjects)
                 {
-                    EditorGUILayout.ObjectField(nullContent, null, typeof(GameObject), true);
-                    continue;
-                }
+                    if (persistenceObj is not Component component || component == null)
+                    {
+                        EditorGUILayout.ObjectField(nullContent, null, typeof(GameObject), true);
+                        continue;
+                    }
                     
-                EditorGUILayout.ObjectField(component.gameObject, typeof(GameObject), true);
+                    EditorGUILayout.ObjectField(component.gameObject, typeof(GameObject), true);
+                }
             }
+            EditorGUILayout.EndFoldoutHeaderGroup();
+            
+            _gameData = manager._activeData;
+            EditorGUILayout.PropertyField(_propSaveData);
 
         }
     }
