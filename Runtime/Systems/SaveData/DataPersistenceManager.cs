@@ -16,7 +16,8 @@ namespace CamLib
         [SerializeField] private string _fileName = "save.data";
         [SerializeField] private bool _useEncryption;
         [SerializeField] private bool _loadInstancesOnSceneLoad = true;
-        [SerializeField] private bool _saveOnQuit = true;
+        [SerializeField] private bool _saveInstancesOnQuit = true;
+        [SerializeField] private bool _saveToDiskOnQuit = true;
 
         /// <summary>
         /// Our active hot save data. it will eventually read/write with a specified profile
@@ -74,9 +75,8 @@ namespace CamLib
         
         private void OnApplicationQuit()
         {
-            if (!_saveOnQuit) return;
-            SaveInstances();
-            SaveToDisk();
+            if (_saveInstancesOnQuit) SaveInstances();
+            if (_saveToDiskOnQuit) SaveToDisk();
         }
         
         internal void InitializeHandlers()
